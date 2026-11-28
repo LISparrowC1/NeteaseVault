@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/License-MIT-3b7a6e?style=for-the-badge)](LICENSE)
 [![Windows](https://img.shields.io/badge/Windows-10%2F11-0078D4?style=for-the-badge&logo=windows)](https://github.com/LISparrowC1/NeteaseVault/releases)
 
-Current version: **1.2.11**
+Current version: **1.2.12**
 
 An archive tool for NetEase Cloud Music "Liked Songs": sync the playlist, resolve
 downloads through several engines, verify the files strictly, and keep a local
