@@ -18,7 +18,8 @@ const hosts = new Map()      // file -> { host, meta, sources, loadedAt }
 const TIMEOUT_MS = 25000
 
 function scriptDirs() {
-  return [BUNDLED_DIR, USER_DIR].filter((dir) => dir && fs.existsSync(dir))
+  // The only inputs are the bundle dir and the --user-scripts argument.
+  return [BUNDLED_DIR, USER_DIR].filter((dir) => dir && fs.existsSync(dir)) // nosemgrep: javascript.lang.security.audit.detect-non-literal-fs-filename
 }
 
 function scriptIndex() {
@@ -29,6 +30,17 @@ function scriptIndex() {
     }
   }
   return found
+}
+
+function resolveScript(file) {
+  const full = scriptIndex().get(file)
+  if (!full) throw new Error('script not found: ' + file)
+  const resolved = path.resolve(full)
+  const roots = scriptDirs().map((dir) => path.resolve(dir))
+  if (!roots.some((dir) => resolved.startsWith(dir + path.sep))) {
+    throw new Error('script outside script dirs: ' + file)
+  }
+  return resolved
 }
 
 function log(...args) {
@@ -54,9 +66,9 @@ async function waitInited(host, ms) {
 
 async function load(file) {
   if (hosts.has(file)) return hosts.get(file)
-  const full = scriptIndex().get(file)
-  if (!full) throw new Error('script not found: ' + file)
-  const code = fs.readFileSync(full, 'utf8')
+  const full = resolveScript(file)
+  // resolveScript confines the path to the configured script dirs.
+  const code = fs.readFileSync(full, 'utf8') // nosemgrep: javascript.lang.security.audit.detect-non-literal-fs-filename
   const host = createHost(code, (line) => log('[script]', line))
   const ready = await waitInited(host, 8000)
   const entry = {

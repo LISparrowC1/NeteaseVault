@@ -19,6 +19,10 @@ from ..core import states
 SCHEMA = bundle_root() / "app" / "db" / "schema.sql"
 
 
+def _quote_ident(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
 def now_iso() -> str:
     return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
 
@@ -42,7 +46,8 @@ class Store:
     # -- migration --------------------------------------------------------
 
     def _columns(self, table: str) -> set[str]:
-        rows = self._conn.execute(f"PRAGMA table_info({table})").fetchall()
+        rows = self._conn.execute(
+            "SELECT name FROM pragma_table_info(?)", (table,)).fetchall()
         return {row["name"] for row in rows}
 
     def _migrate(self) -> None:
@@ -83,8 +88,9 @@ class Store:
         self._conn.execute("ALTER TABLE track RENAME TO track_legacy")
         self._conn.executescript(SCHEMA.read_text(encoding="utf-8"))
         columns = [row["name"] for row in self._conn.execute("PRAGMA table_info(track)")]
-        joined = ", ".join(columns)
-        self._conn.execute(f"INSERT INTO track ({joined}) SELECT {joined} FROM track_legacy")
+        joined = ", ".join(_quote_ident(name) for name in columns)
+        # Column names come from the new schema and are quoted above.
+        self._conn.execute(f"INSERT INTO track ({joined}) SELECT {joined} FROM track_legacy")  # nosemgrep: python.lang.security.audit.formatted-sql-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query
         self._conn.execute("DROP TABLE track_legacy")
 
     def close(self) -> None:
@@ -192,10 +198,15 @@ class Store:
 
     def list_tracks(self, list_key: str = states.LIST_ALL, *, limit: int | None = None) -> list[sqlite3.Row]:
         predicate = states.LIST_SQL.get(list_key, states.LIST_SQL[states.LIST_ALL])
+        if predicate not in states.LIST_SQL.values():
+            predicate = states.LIST_SQL[states.LIST_ALL]
         sql = f"SELECT * FROM track WHERE {predicate} ORDER BY local_only, order_index"
+        params: tuple[int, ...] = ()
         if limit:
-            sql += f" LIMIT {int(limit)}"
-        return self._conn.execute(sql).fetchall()
+            sql += " LIMIT ?"
+            params = (int(limit),)
+        # predicate is a constant from states.LIST_SQL; limit is bound.
+        return self._conn.execute(sql, params).fetchall()  # nosemgrep: python.lang.security.audit.formatted-sql-query, python.sqlalchemy.security.sqlalchemy-execute-raw-query
 
     def all_tracks(self) -> list[sqlite3.Row]:
         return self._conn.execute("SELECT * FROM track ORDER BY order_index").fetchall()

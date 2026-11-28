@@ -52,7 +52,8 @@ class EngineClient:
         creationflags = 0
         if hasattr(subprocess, "CREATE_NO_WINDOW"):  # keep a console window from popping up
             creationflags = subprocess.CREATE_NO_WINDOW
-        self._proc = subprocess.Popen(
+        # argv is a list and shell is disabled
+        self._proc = subprocess.Popen(  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
             [self._node_path(), "--use-system-ca", str(script),
              "--user-scripts", str(self.user_scripts_dir)],
             cwd=str(self.engine_dir),
@@ -63,6 +64,7 @@ class EngineClient:
             encoding="utf-8",
             bufsize=1,
             creationflags=creationflags,
+            shell=False,
         )
         threading.Thread(target=self._drain_stderr, daemon=True).start()
         return self._proc

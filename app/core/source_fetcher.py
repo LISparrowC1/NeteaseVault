@@ -120,12 +120,19 @@ def is_source(text: str) -> bool:
     return "lx.send" in text or "send(" in text or "EVENT_NAMES.inited" in text
 
 
+def _is_http_url(url: str) -> bool:
+    parsed = urllib.parse.urlparse(url)
+    return parsed.scheme in ("http", "https") and bool(parsed.hostname)
+
+
 def _get_bytes(url: str) -> bytes | None:
     """Use requests when its CA store works; fall back to Windows curl.
 
     Some Windows networks use an interception CA that requests/certifi does not
     trust.  The system curl uses the Windows store and can still fetch GitHub.
     """
+    if not _is_http_url(url):
+        return None
     try:
         response = requests.get(url, timeout=25, headers={"User-Agent": USER_AGENT})
         if response.status_code == 200:
@@ -137,10 +144,11 @@ def _get_bytes(url: str) -> bytes | None:
         return None
     try:
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        result = subprocess.run(
+        # argv is a list, shell is disabled, and the URL is restricted above
+        result = subprocess.run(  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
             [curl, "-fsSL", "--ssl-no-revoke", "--max-time", "25",
              "-A", USER_AGENT, url],
-            capture_output=True, timeout=30, creationflags=flags)
+            capture_output=True, timeout=30, creationflags=flags, shell=False)
         return result.stdout if result.returncode == 0 and result.stdout else None
     except Exception:
         return None
