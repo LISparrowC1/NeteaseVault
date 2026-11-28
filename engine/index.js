@@ -35,8 +35,8 @@ function scriptIndex() {
 function resolveScript(file) {
   const full = scriptIndex().get(file)
   if (!full) throw new Error('script not found: ' + file)
-  const resolved = path.resolve(full)
-  const roots = scriptDirs().map((dir) => path.resolve(dir))
+  const resolved = path.resolve(full) // nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal
+  const roots = scriptDirs().map((dir) => path.resolve(dir)) // nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal
   if (!roots.some((dir) => resolved.startsWith(dir + path.sep))) {
     throw new Error('script outside script dirs: ' + file)
   }
